@@ -24,9 +24,17 @@ if(isset($_GET['id'])){
 
 <div class="container py-5">
 
-<h2 class="mb-4">
-    🛒 Keranjang Belanja
-</h2>
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+    <h2 class="section-title mb-0">
+        🛒 Keranjang Belanja
+    </h2>
+
+    <a href="shop.php" class="btn btn-outline-secondary rounded-pill">
+        <i class="bi bi-arrow-left"></i> Kembali
+    </a>
+
+</div>
 
 <?php if(empty($_SESSION['cart'])): ?>
 

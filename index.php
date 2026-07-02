@@ -20,13 +20,30 @@ ORDER BY created_at DESC
 LIMIT 6
 ");
 
+$produkPromo = mysqli_query($conn,"
+SELECT *
+FROM produk
+WHERE diskon > 0
+AND diarsipkan = 0
+ORDER BY diskon DESC
+LIMIT 8
+");
+
 $promo = mysqli_query($conn,"
 SELECT *
 FROM promo
 WHERE aktif = 1
-AND status='Aktif'
-ORDER BY urutan ASC
-LIMIT 5
+AND status = 'Aktif'
+AND tampil_katalog = 1
+AND (
+    tanggal_mulai IS NULL
+    OR tanggal_mulai <= CURDATE()
+)
+AND (
+    tanggal_selesai IS NULL
+    OR tanggal_selesai >= CURDATE()
+)
+ORDER BY urutan ASC, id DESC
 ");
 
 $queryCabangFooter = mysqli_query($conn,"
@@ -34,12 +51,20 @@ SELECT *
 FROM cabang_toko
 ORDER BY nama_cabang
 ");
+$cabangAktif = null;
 
-$cabangAktif = mysqli_fetch_assoc(mysqli_query($conn,"
-SELECT *
-FROM cabang_toko
-WHERE id='".$_SESSION['cabang_id']."'
-"));
+if(isset($_SESSION['cabang_id'])){
+
+    $result = mysqli_query($conn,"
+    SELECT *
+    FROM cabang_toko
+    WHERE id='".$_SESSION['cabang_id']."'
+    LIMIT 1
+    ");
+
+    $cabangAktif = mysqli_fetch_assoc($result);
+
+}
 
 $queryUlasan = mysqli_query($conn,"
 SELECT *
@@ -65,19 +90,22 @@ $totalUlasan = $ratingData['total'];
 <!-- HERO -->
 
 <section class="container my-5">
+
 <div class="hero-section">
 
-    <div class="text-center">
+    <div class="hero-content text-center">
+
+        <span class="hero-badge">
+            ✨ Premium Bakery Sejak 2025
+        </span>
 
         <h1 class="hero-title">
-            Freshly Baked Every Day 🍞
+            Freshly Baked Every Day 🥐
         </h1>
 
-        <p class="hero-subtitle mt-3">
-            Nikmati cookies, cake, dan pastry premium
-            yang dibuat setiap hari.
+        <p class="hero-subtitle">
+            Nikmati cookies, cake, dan pastry premium yang dibuat setiap hari menggunakan bahan berkualitas dan dipanggang dengan penuh cinta.
         </p>
-
     </div>
 
     <div class="row justify-content-center mt-5">
@@ -145,6 +173,76 @@ $totalUlasan = $ratingData['total'];
 </div>
 
 </section>
+<?php if(mysqli_num_rows($produkPromo)>0): ?>
+
+<section class="container my-5">
+
+<h2 class="section-title">
+🔥 Sedang Promo
+</h2>
+
+<div class="product-slider">
+
+<?php while($p = mysqli_fetch_assoc($produkPromo)): ?>
+
+<?php
+
+$gambar = "uploads/produk/".$p['thumbnail'];
+
+if(
+    empty($p['thumbnail']) ||
+    !file_exists($gambar)
+){
+    $gambar = "uploads/produk/no-image.jpg";
+}
+
+$hargaPromo = $p['harga'] - ($p['harga'] * $p['diskon'] / 100);
+
+?>
+
+<div class="product-card">
+
+    <img
+        src="<?= $gambar; ?>"
+        alt="<?= $p['nama_produk']; ?>">
+
+    <div class="product-body">
+
+        <span class="badge bg-danger mb-2">
+            <?= $p['diskon']; ?>% OFF
+        </span>
+
+        <h5>
+            <?= $p['nama_produk']; ?>
+        </h5>
+
+        <div class="text-decoration-line-through text-muted">
+            Rp <?= number_format($p['harga'],0,',','.'); ?>
+        </div>
+
+        <div class="price text-danger">
+            Rp <?= number_format($hargaPromo,0,',','.'); ?>
+        </div>
+
+        <a
+            href="detail_produk.php?id=<?= $p['id']; ?>"
+            class="btn btn-detail">
+
+            Detail Produk
+
+        </a>
+
+    </div>
+
+</div>
+
+<?php endwhile; ?>
+
+</div>
+
+</section>
+
+<?php endif; ?>
 
 <?php if(mysqli_num_rows($promo) > 0): ?>
 
@@ -217,33 +315,30 @@ $totalUlasan = $ratingData['total'];
 
         ?>
 
-        <div class="product-card">
+        <a href="detail_produk.php?id=<?= $p['id']; ?>"
+   class="product-card-link">
 
-            <img
-            src="<?= $gambar; ?>"
-            alt="<?= $p['nama_produk']; ?>">
+<div class="product-card">
 
-            <div class="product-body">
+    <img src="<?= $gambar ?>">
 
-                <h5>
-                    <?= $p['nama_produk']; ?>
-                </h5>
+    <div class="product-body">
 
-                <div class="price">
-                    Rp <?= number_format($p['harga'],0,',','.'); ?>
-                </div>
+        <h5><?= $p['nama_produk']; ?></h5>
 
-                <a
-                href="detail_produk.php?id=<?= $p['id']; ?>"
-                class="btn btn-detail">
-
-                    Detail Produk
-
-                </a>
-
-            </div>
-
+        <div class="price">
+            Rp <?= number_format($p['harga'],0,',','.'); ?>
         </div>
+
+        <span class="btn btn-detail">
+            Detail Produk
+        </span>
+
+    </div>
+
+</div>
+
+</a>
 
     <?php endwhile; ?>
 
@@ -284,6 +379,9 @@ $totalUlasan = $ratingData['total'];
             alt="<?= $p['nama_produk']; ?>">
 
             <div class="product-body">
+                <span class="product-badge">
+                    Premium
+                </span>
 
                 <h5>
                     <?= $p['nama_produk']; ?>
@@ -371,57 +469,53 @@ $totalUlasan = $ratingData['total'];
     <!-- CABANG -->
     <div class="cabang-panel">
 
-        <h2 class="mb-3">
-            <?= $cabangAktif['nama_cabang']; ?>
-        </h2>
+<?php if($cabangAktif): ?>
 
-        <p>
-            📍 <?= $cabangAktif['alamat']; ?>
-        </p>
+    <h2 class="mb-3">
+        <?= $cabangAktif['nama_cabang']; ?>
+    </h2>
 
-        <p>
-            📞 <?= $cabangAktif['whatsapp']; ?>
-        </p>
+    <p>📍 <?= $cabangAktif['alamat']; ?></p>
 
-        <p>
-            🕒 <?= $cabangAktif['jam_operasional']; ?>
-        </p>
+    <p>📞 <?= $cabangAktif['whatsapp']; ?></p>
 
-        <div class="social-group">
+    <p>🕒 <?= $cabangAktif['jam_operasional']; ?></p>
 
-            <?php if($cabangAktif['instagram']) : ?>
+    <div class="social-group">
+
+        <?php if($cabangAktif['instagram']): ?>
             <a href="<?= $cabangAktif['instagram']; ?>">
                 <i class="bi bi-instagram"></i>
             </a>
-            <?php endif; ?>
+        <?php endif; ?>
 
-            <?php if($cabangAktif['tiktok']) : ?>
+        <?php if($cabangAktif['tiktok']): ?>
             <a href="<?= $cabangAktif['tiktok']; ?>">
                 <i class="bi bi-tiktok"></i>
             </a>
-            <?php endif; ?>
+        <?php endif; ?>
 
-            <?php if($cabangAktif['facebook']) : ?>
+        <?php if($cabangAktif['facebook']): ?>
             <a href="<?= $cabangAktif['facebook']; ?>">
                 <i class="bi bi-facebook"></i>
             </a>
-            <?php endif; ?>
+        <?php endif; ?>
 
-        </div>
+    </div>
 
-        <?php if(!empty($cabangAktif['maps_link'])): ?>
+    <?php if(!empty($cabangAktif['maps_link'])): ?>
 
         <a href="<?= $cabangAktif['maps_link']; ?>"
            target="_blank"
            class="btn-maps">
-
+           
             📍 Lihat Google Maps
 
         </a>
 
-        <?php endif; ?>
+    <?php endif; ?>
 
-    </div>
+<?php endif; ?>
 
 </div>
 
